@@ -147,11 +147,26 @@
   .hero-cta svg{width:14px;height:14px;}
 
   /* ---------- MUSIC TOGGLE ---------- */
+  .music-dock{position:fixed;right:18px;bottom:18px;z-index:50;display:flex;flex-direction:column;align-items:flex-end;gap:8px;}
+  .music-row{display:flex;align-items:center;gap:8px;}
+  .music-now{
+    max-width:260px;padding:6px 13px;border-radius:999px;
+    background:rgba(19,33,74,0.92);color:var(--gold-soft);
+    border:1px solid rgba(184,146,63,0.3);
+    font-size:11.5px;font-weight:600;letter-spacing:0.02em;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    opacity:0;transform:translateY(4px);transition:opacity .3s ease, transform .3s ease;pointer-events:none;
+  }
+  .music-now.show{opacity:1;transform:none;}
+  .music-next{
+    width:52px;height:52px;border-radius:50%;
+    border:1px solid rgba(184,146,63,0.4);background:var(--emerald-deep);color:var(--gold-soft);
+    box-shadow:0 10px 26px -8px rgba(19,33,74,0.55);
+    display:flex;align-items:center;justify-content:center;transition:transform .2s ease;
+  }
+  .music-next:active{transform:scale(0.92);}
+  .music-next svg{width:18px;height:18px;}
   .music-toggle{
-    position:fixed;
-    right:18px;
-    bottom:18px;
-    z-index:50;
     height:52px;
     padding:0 18px 0 16px;
     border-radius:999px;
@@ -188,7 +203,7 @@
     50%{height:14px;}
   }
   @media (min-width:860px){
-    .music-toggle{right:40px;bottom:32px;}
+    .music-dock{right:40px;bottom:32px;}
   }
 
   /* ---------- PHOTO GALLERY ---------- */
@@ -930,12 +945,20 @@
   <cite>John 11:25</cite>
 </section>
 
-<button class="music-toggle" id="musicToggle" aria-label="Play background music" aria-pressed="false">
-  <svg id="musicIconOff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-  <span class="bars" id="musicBars" style="display:none;"><span></span><span></span><span></span></span>
-  <span class="music-label" id="musicLabel">Play music</span>
-</button>
-<audio id="bgMusic" src="audio/01-theme-song.mp3" loop preload="none" data-tracks='["audio/01-theme-song.mp3", "audio/02-we-thank-you-jehovah.mp3", "audio/03-pastor-chris-we-thank-you-lord.mp3"]'></audio>
+<div class="music-dock" id="musicDock">
+  <div class="music-now" id="musicNow" aria-live="polite"></div>
+  <div class="music-row">
+    <button class="music-next" id="musicNext" aria-label="Next song" title="Next song">
+      <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M6 5l9 7-9 7V5z"/><rect x="17" y="5" width="2.6" height="14" rx="1"/></svg>
+    </button>
+    <button class="music-toggle" id="musicToggle" aria-label="Play background music" aria-pressed="false">
+      <svg id="musicIconOff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+      <span class="bars" id="musicBars" style="display:none;"><span></span><span></span><span></span></span>
+      <span class="music-label" id="musicLabel">Play music</span>
+    </button>
+  </div>
+</div>
+<audio id="bgMusic" src="audio/01-pastor-chris-we-thank-you-lord.mp3" loop preload="none" data-tracks='["audio/01-pastor-chris-we-thank-you-lord.mp3", "audio/02-onise-ara.mp3", "audio/03-we-thank-you-jehovah.mp3"]' data-titles='["We Thank You Lord (Pastor Chris)", "Onise Ara (God of Wonders)", "We Thank You Jehovah, Almighty"]'></audio>
 
 <footer class="footer-note">
   <p class="thankyou">Rest in Peace, Chief Kenneth</p>
@@ -950,7 +973,7 @@
 (function(){
   "use strict";
 
-  var FORM_URL = "";
+  var FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSdnjULAp_A0CHbTqtbdomRSJ-noFPp9KZfji75kSYwBF7avXQ/viewform";
   Array.prototype.forEach.call(document.querySelectorAll('.js-form-link'), function(a){
     if(FORM_URL){ a.href = FORM_URL; } else { a.classList.add('hidden-el'); }
   });
@@ -968,16 +991,23 @@
     var musicDucked = false;
     var fadeTimer = null;
     var TARGET_VOLUME = 0.35;
-    var TRACKS = [];
+    var TRACKS = [], TITLES = [];
     try{ TRACKS = JSON.parse(bgMusic.getAttribute('data-tracks') || '[]'); }catch(e){}
+    try{ TITLES = JSON.parse(bgMusic.getAttribute('data-titles') || '[]'); }catch(e){}
     var trackIdx = 0;
+    var musicNext = document.getElementById('musicNext');
+    var musicNow = document.getElementById('musicNow');
     if(TRACKS.length){ bgMusic.src = TRACKS[0]; }
     bgMusic.loop = TRACKS.length <= 1;
+    var goToTrack = function(i){
+      trackIdx = (i + TRACKS.length) % TRACKS.length;
+      bgMusic.src = TRACKS[trackIdx];
+    };
     bgMusic.addEventListener('ended', function(){
       if(TRACKS.length <= 1) return;
-      trackIdx = (trackIdx + 1) % TRACKS.length;
-      bgMusic.src = TRACKS[trackIdx];
+      goToTrack(trackIdx + 1);
       var p = bgMusic.play(); if(p && p.catch) p.catch(function(){});
+      updateMusicUI();
     });
 
     var fadeTo = function(target, ms, onDone){
@@ -1003,7 +1033,19 @@
       musicIconOff.style.display = musicWanted ? 'none' : 'block';
       musicBars.style.display = musicWanted ? 'flex' : 'none';
       musicLabel.textContent = musicWanted ? 'Pause music' : 'Play music';
+      if(musicNow){
+        musicNow.textContent = (TITLES[trackIdx] ? '\u266A ' + TITLES[trackIdx] : '');
+        musicNow.classList.toggle('show', musicWanted && !musicDucked && !!TITLES[trackIdx]);
+      }
     };
+    if(musicNext){
+      musicNext.addEventListener('click', function(){
+        goToTrack(trackIdx + 1);
+        musicWanted = true;
+        if(!musicDucked){ musicPlay(); }
+        updateMusicUI();
+      });
+    }
     musicToggle.addEventListener('click', function(){
       musicWanted = !musicWanted;
       if(musicWanted){ if(!musicDucked) musicPlay(); } else { musicPauseNow(); }
